@@ -20,9 +20,9 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "dot0:30-22:88o,dot1:28-24:84o,len1:512-479:79o,len2:572-600:57o,mix2:21-23:61x,mix1:23-19:75o,len1:626-587:81o,dot2:38-40:58o,dot2:37-40:62x,mix2:25-27:64o;len0:590-687:96o,dot1:27-23:81o,mix1:26-31:82o,dot2:31-33:56o,len2:634-612:60x,mix1:29-24:82o,mix1:32-28:80o,dot2:28-26:61o,len2:623-647:65x,dot2:41-38:68o;mix0:23-31:93o,mix1:31-28:79x,dot1:30-35:83o,len2:485-508:65o,dot2:27-29:66o,dot1:39-34:77o,mix1:26-22:86x,len2:581-557:63o,dot2:33-35:56o,len2:623-601:62o"; // 過去の日の問題の印（変わったら過去の日の問題が変わっている。data.js を直したら作り直して PR に理由を書く）
+const PINS = "dot0:30-22:88o,dot1:28-24:84o,len1:512-479:79o,len2:572-600:57o,mix2:21-23:61x,mix1:23-19:75o,len1:626-587:81o,dot2:38-40:58o,dot2:37-40:62x,mix2:25-27:64o;len0:590-687:96o,dot1:27-23:81o,mix1:26-31:82o,dot2:31-33:56o,len2:634-612:60x,mix1:29-24:82o,mix1:32-28:80o,dot2:28-26:61o,len2:623-647:65x,dot2:41-38:68o;len0:653-575:89o,mix1:23-26:77o,mix1:16-18:76o,dot2:28-26:62o,len2:631-660:61x,mix1:29-26:82o,dot1:35-29:78o,len2:441-458:68x,mix2:30-32:68o,dot2:33-35:58o"; // 過去の日の問題の印（変わったら過去の日の問題が変わっている。data.js を直したら作り直して PR に理由を書く）
 
-const FIGPIN = "7e5c1596"; // 過去の日の図（点・線・矢羽）の印。PINS と同じく、data.js を直して変わったら作り直して PR に理由を書く
+const FIGPIN = "bc70150e"; // 過去の日の図（点・線・矢羽）の印。PINS と同じく、data.js を直して変わったら作り直して PR に理由を書く
 
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // 答えはゲームとは別に、図そのもの（点の数・線の端の座標）から数え直す
@@ -31,6 +31,8 @@ const lenOf = (s) => Math.hypot(s[2] - s[0], s[3] - s[1]);
 function solveQ(P) {
   if (P.type === "dot") { const l = P.box.L.length, r = P.box.R.length; return { ans: l > r ? "L" : r > l ? "R" : null, a: Math.min(l, r), b: Math.max(l, r) }; }
   if (P.type === "mix") { const c = P.box.M.filter((p) => p[3] === "C").length, t = P.box.M.filter((p) => p[3] === "T").length; return { ans: c > t ? "C" : t > c ? "T" : null, a: Math.min(c, t), b: Math.max(c, t) }; }
+  if (P.type === "ebb") { const l = P.box.L.find((p) => p[3] === "c")[2], r = P.box.R.find((p) => p[3] === "c")[2]; return { ans: l > r ? "L" : r > l ? "R" : null, a: Math.min(l, r), b: Math.max(l, r) }; }
+  if (P.type === "ponzo") { const u = P.bars.U[2] - P.bars.U[0], d = P.bars.D[2] - P.bars.D[0]; return { ans: u > d ? "U" : d > u ? "D" : null, a: Math.min(u, d), b: Math.max(u, d) }; }
   const l = lenOf(P.lines.L), r = lenOf(P.lines.R); return { ans: l > r ? "L" : r > l ? "R" : null, a: Math.min(l, r), b: Math.max(l, r) };
 }
 // 点が箱からはみ出さず、たがいに重ならない
@@ -40,13 +42,34 @@ function placedOk(pts, w) {
 }
 {
   const bad = {}, N = 400, keys = new Set();
-  const CONFQ = [[88, 97], [74, 86], [56, 68]], CNT = [[1.25, 1.4], [1.12, 1.2], [1.05, 1.09]], LEN = [[1.12, 1.18], [1.06, 1.09], [1.03, 1.05]]; // 難しさの範囲（ゲームとは別に書く）
+  const CONFQ = [[88, 97], [74, 86], [56, 68]], CNT = [[1.25, 1.4], [1.12, 1.2], [1.05, 1.09]], LEN = [[1.12, 1.18], [1.06, 1.09], [1.03, 1.05]], EBB = [[1.25, 1.35], [1.12, 1.18], [1.05, 1.09]], PZ = [[1.25, 1.35], [1.1, 1.15], [1.04, 1.07]]; // 難しさの範囲（ゲームとは別に書く）
   for (const k of G.KINDS) {
     for (let s = 0; s < N; s++) {
       const tag = `${k.id}|qa${s}`, P = G.make(tag), why = [], q = solveQ(P);
       keys.add(G.keyOf(P));
       if (!q.ans || q.ans !== P.ans) why.push("答えが図の数・長さと合わない");
-      if (P.type !== "len") {
+      if (P.type === "ebb" || P.type === "ponzo" || P.type === "vh") {
+        // 2026-12-24 から出す錯視3つ：比が難しさの範囲・図が箱に入る・錯視が答えに味方するか（やさしい）・逆らうか（むずかしい）
+        const [lo, hi] = P.type === "ebb" ? EBB[k.lv] : P.type === "ponzo" ? PZ[k.lv] : LEN[k.lv], r = q.b / q.a;
+        if (r < lo - 0.002 || r > hi + 0.002) why.push(`比が難しさの範囲でない ${r.toFixed(3)}`);
+        if (P.type === "ebb") {
+          for (const side of [P.box.L, P.box.R]) { if (side.length !== 7 || !placedOk(side, 100)) why.push("丸が重なる・箱からはみ出す"); const c = side.find((p) => p[3] === "c"), ring = side.filter((p) => p[3] === "r"); if (ring.some((p) => Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - (c[2] + p[2] + 4)) > 0.05 || p[2] !== ring[0][2])) why.push("まわりの丸が輪になっていない"); }
+          const big = P.ans === "L" ? P.box.L : P.box.R, small = P.ans === "L" ? P.box.R : P.box.L, rb = big[1][2], rs = small[1][2];
+          if (k.lv === 0 && rb !== rs) why.push("やさしいはまわりの丸を同じ大きさに");
+          if (k.lv >= 1 && !(rb > rs)) why.push("大きいまん中の丸は、大きな丸に囲まれる（錯視が逆らう向き）");
+        } else if (P.type === "ponzo") {
+          if (![...P.bars.U, ...P.bars.D].every((v) => v >= 2 && v <= 138) || P.bars.U[1] !== 22 || P.bars.D[1] !== 76) why.push("線が箱からはみ出す・位置がちがう");
+          if (P.bars.U[2] - P.bars.U[0] > 40) why.push("上の線がレールからはみ出す");
+          if (k.lv === 0 && P.ans !== "U") why.push("やさしいは上の線が長い（錯視が味方）");
+          if (k.lv === 2 && P.ans !== "D") why.push("むずかしいは下の線が長い（錯視が逆らう）");
+        } else {
+          const vv = P.vside === "L" ? P.lines.L : P.lines.R, hh = P.vside === "L" ? P.lines.R : P.lines.L;
+          if (vv[0] !== vv[2] || hh[1] !== hh[3]) why.push("縦と横の線でない");
+          if ([...P.lines.L, ...P.lines.R].some((v) => v < 2 || v > 98)) why.push("線が箱からはみ出す");
+          if (k.lv === 0 && P.ans !== P.vside) why.push("やさしいは縦が長い（錯視が味方）");
+          if (k.lv === 2 && P.ans === P.vside) why.push("むずかしいは横が長い（錯視が逆らう）");
+        }
+      } else if (P.type !== "len") {
         const boxes = P.type === "dot" ? [P.box.L, P.box.R] : [P.box.M];
         if (!boxes.every((b) => placedOk(b, BOXW[P.type]))) why.push("点が重なる・箱からはみ出す");
         const [lo, hi] = CNT[k.lv], r = q.b / q.a;
@@ -61,14 +84,19 @@ function placedOk(pts, w) {
       const [c0, c1] = CONFQ[k.lv];
       if (!(P.conf >= c0 && P.conf <= c1)) why.push("自信が難しさの範囲でない");
       if (!P.opts.includes(P.ai) || (P.ai === P.ans) !== P.aiOk) why.push("助言ロボの答えと当たりが合わない");
-      if (!P.src.length || P.src.some((x) => !Array.isArray(x) || !/^https:\/\/(arxiv\.org\/abs\/|doi\.org\/)/.test(x[1]))) why.push("出典が無い");
+      if (!P.src.length || P.src.some((x) => !Array.isArray(x) || !/^https:\/\/(arxiv\.org\/abs\/|doi\.org\/|en\.wikipedia\.org\/wiki\/|faculty\.college\.emory\.edu\/)/.test(x[1]))) why.push("出典が無い");
       if (JSON.stringify(G.make(tag)) !== JSON.stringify(P)) why.push("同じ種で同じにならない");
-      { const o = G.make(tag + "|o"), x = G.make(tag + "|x"); if (!o.aiOk || o.ai !== P.ans || x.aiOk || x.ai === P.ans || JSON.stringify(o.box || o.lines) !== JSON.stringify(P.box || P.lines)) why.push("当たり・外れの印で図が変わる・印どおりにならない"); }
+      { const o = G.make(tag + "|o"), x = G.make(tag + "|x"); if (!o.aiOk || o.ai !== P.ans || x.aiOk || x.ai === P.ans || JSON.stringify(o.box || o.lines || o.bars) !== JSON.stringify(P.box || P.lines || P.bars)) why.push("当たり・外れの印で図が変わる・印どおりにならない"); }
       if (why.length && !bad[k.id]) bad[k.id] = why.join("・") + "：" + tag;
     }
   }
   check(`問題：${G.KINDS.length}種類×${N}の種で、答えを図の数・長さから数え直して合う・点が重ならず箱に入る・比と自信が難しさの範囲・助言ロボの答えと当たりが合う・出典がある`, Object.keys(bad).length === 0, JSON.stringify(bad));
-  check("問題：種類は9（点の数・丸と三角・線の長さ×難しさ3）", G.KINDS.length === 9 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "3,3,3");
+  check("問題：種類は18（見くらべ6つ×難しさ3。まん中の丸・上と下の線・縦と横の線は2026-12-24 から）", G.KINDS.length === 18 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,6,6" && [0, 1, 2].every((l) => G.kindsOf(l, "2026-12-23").length === 3 && G.kindsOf(l, "2026-12-24").length === 6));
+  { // 保存を読み直すとき、答えの印（OPT）に入っていない選び肢は捨てられ、答えが保存されない（ponzo の U・D で起きた）。見くらべを足したら OPT にも足す
+    const html = readFileSync(path.join(root, "index.html"), "utf8"), m = /const OPT = new Set\(\[([^\]]*)\]\)/.exec(html), opt = new Set((m ? m[1] : "").match(/"([A-Z])"/g)?.map((x) => x.slice(1, -1)) || []);
+    const need = [...new Set(Object.values(G.TYPES).flatMap((t) => t.opts.map((o) => o[0])))];
+    check("保存の読み直しで捨てられない：index.html の OPT に、全部の見くらべの答えの印がある", need.every((o) => opt.has(o)), `OPT=${[...opt]} 必要=${need}`);
+  }
   check("問題は300種類以上（game-dev.md F6）", keys.size >= 300, keys.size);
   check("作れない鍵（無い種類・constructor・種が無い）は null", [G.make("constructor|1"), G.make("nai|1"), G.make("dot0")].every((x) => x === null));
   // 種に | が入っても作れる（終わりの o・x だけが当たり外れの印。shared-workflows game-props の CI で "mix2|x|y" が作れず落ちた）
@@ -91,7 +119,7 @@ function placedOk(pts, w) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10);
     for (const [name, list, lvs] of [["今日", G.dailyTags(d), "0,1,1,2,2"], ["上級", G.hardTags(d), "1,1,2,2,2"]]) {
       const Ps = list.map((t) => G.make(t)), types = new Set(Ps.map((P) => P.type));
-      if (Ps.length !== 5 || Ps.some((P) => !P) || Ps.map((P) => P.lv).join() !== lvs || types.size !== 3) { bad.push(d + " " + name); continue; }
+      if (Ps.length !== 5 || Ps.some((P) => !P) || Ps.map((P) => P.lv).join() !== lvs || (types.size !== 3 && !(name === "上級" && d >= "2026-12-24"))) { bad.push(d + " " + name); continue; }
       if (Ps.filter((P) => P.aiOk).length !== 4 || list.filter((t) => t.endsWith("|o")).length !== 4) bad.push(d + " " + name + " 当たりが4問でない");
       const w = Ps.find((P) => !P.aiOk); wrongAll++; if (w.conf < 70) wrongLow++;
       if (name === "今日") { const body = Ps.map((P) => JSON.stringify([P.kind, P.box, P.lines, P.fins, P.ai, P.conf])).join(); if (body === prev) sameAsPrev++; prev = body; } // タグには日付が入るので、出た図・助言そのものでくらべる（CodeRabbit #1）
@@ -101,12 +129,25 @@ function placedOk(pts, w) {
   }
   check("今日の5問（やさしい1・ふつう2・むずかしい2）と上級（ふつう2・むずかしい3）を3年分作れる・3つの見くらべが必ず入る・助言ロボは5問中4問だけ当たる", bad.length === 0, bad.slice(0, 5).join(","));
   check("外れる1問は、自信の低い問題（70%未満）が半分より多い（自信が低いときに外れやすい）", wrongLow / wrongAll > 0.5, `${wrongLow}/${wrongAll}`);
-  check("2か月のうちに9種類が全部出る・前の日と同じ組の日が無い", cover.size === 9 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  check("2か月のうちに15種類（新しい見くらべのやさしいは練習だけ）が全部出る・前の日と同じ組の日が無い", cover.size === 15 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  {
+    // 上級が前の日の上級と同じ種類にならない（2026-12-24 以降。2026-12-22 に 73%）・過去の日は変えない
+    const hh = (str) => { let x = 2166136261; for (const c of str) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
+    let past = ""; for (let i = 0; i < 27; i++) { const d = new Date(Date.parse("2026-11-27") + i * 864e5).toISOString().slice(0, 10); past += JSON.stringify([G.dailyTags(d), G.hardTags(d)]); }
+    check("過去の日（2026-11-27〜12-23）の今日の5問と上級の組が作ったときのまま", hh(past) === "992e5bbf", hh(past));
+    let ov = 0, tot = 0, pv = null; const seenK = new Set(), bad = [];
+    for (let i = 0; i < 365 * 3; i++) {
+      const d = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10), list = G.hardTags(d), k = list.map((t) => t.split("|")[0]), Ps = list.map((t) => G.make(t));
+      k.forEach((x) => seenK.add(x)); if (pv) for (const x of k) { tot++; if (pv.includes(x)) ov++; } pv = k;
+      if (new Set(k).size !== 5 || Ps.some((P) => !P) || Ps.map((P) => P.lv).join() !== "1,1,2,2,2" || Ps.filter((P) => P.aiOk).length !== 4) bad.push(d);
+    }
+    check("上級が前の日の上級と同じ種類の割合が15%以下（2026-12-24 以降の3年分）・12種類が全部出る・毎日5問（ふつう2・むずかしい3・当たりは4問）", ov / tot <= 0.15 && seenK.size === 12 && bad.length === 0, `${ov}/${tot} ${seenK.size}種類 ${bad.slice(0, 3)}`);
+  }
   // 過去の日の問題が変わらない（data.js を直したときの見張り）
-  const snap = ["2026-11-27", "2026-11-28", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${P.conf}${P.aiOk ? "o" : "x"}`; }).join(",")).join(";");
-  check("過去の日（2026-11-27・11-28・2027-01-01）の5問と上級5問が作ったときのまま（種類・範囲・乱数の順を変えると変わる）", snap === PINS, snap);
+  const snap = ["2026-11-27", "2026-11-28", "2026-12-23"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${P.conf}${P.aiOk ? "o" : "x"}`; }).join(",")).join(";");
+  check("過去の日（2026-11-27・11-28・12-23。2026-12-24 から上級の選び方を変えたので、2027-01-01 の組は 12-23 に置きかえた）の5問と上級5問が作ったときのまま（種類・範囲・乱数の順を変えると変わる）", snap === PINS, snap);
   // 数・長さが同じでも、点の位置や線の向きが変われば図は変わる。図そのもの（点・線の端・矢羽）も印でくらべる（CodeRabbit #1）
-  const fig = ["2026-11-27", "2026-11-28", "2027-01-01"].flatMap((d) => [...G.dailyTags(d), ...G.hardTags(d)]).map((t) => { const P = G.make(t); return JSON.stringify([P.box || null, P.lines || null, P.fins || null]); }).join(";");
+  const fig = ["2026-11-27", "2026-11-28", "2026-12-23"].flatMap((d) => [...G.dailyTags(d), ...G.hardTags(d)]).map((t) => { const P = G.make(t); return JSON.stringify([P.box || null, P.lines || null, P.fins || null]); }).join(";");
   let hf = 2166136261; for (let i = 0; i < fig.length; i++) { hf ^= fig.charCodeAt(i); hf = Math.imul(hf, 16777619) >>> 0; }
   check("過去の日の図そのもの（点の位置・線の端・矢羽）も作ったときのまま", hf.toString(16) === FIGPIN, hf.toString(16));
 }
@@ -175,7 +216,7 @@ const step1 = async (p, ok = true) => p.click(`#choices .ch[data-o="${await optO
 const step2 = async (p, ok = true) => p.click(`#final .ch[data-o="${await optOf(p, ok)}"]`);
 const grpNow = (p) => p.evaluate(() => { const c = __nm.cur(); return __nm.G.grpOf(c.P, c.a2); });
 const wrongGrp = (p) => p.evaluate(() => { const c = __nm.cur(), r = __nm.G.grpOf(c.P, c.a2); return Object.keys(__nm.G.GROUPS).find((x) => x !== r && !c.w2.includes(x)); });
-const why = async (p) => { await p.waitForSelector(".verdict, .why button"); if (await p.locator(".verdict").count()) return; await p.click(`.why button[data-g="${await grpNow(p)}"]`); };
+const why = async (p) => { await p.waitForSelector(".verdict, .why button", { timeout: 8000 }).catch(async (e) => { throw new Error("答え合わせが出ない：" + JSON.stringify(await p.evaluate(() => { const c = __nm.cur(); return c && { tag: c.tag, step: c.step, a1: c.a1, a2: c.a2, done: c.done }; })) + " " + e.message.slice(0, 60)); }); if (await p.locator(".verdict").count()) return; await p.click(`.why button[data-g="${await grpNow(p)}"]`); };
 async function solve(p, { self = true, fin = true, w2 = 0 } = {}) {
   if (await stepNow(p) === 1) await step1(p, self);
   if (await stepNow(p) === 2) await step2(p, fin);
@@ -553,7 +594,7 @@ try {
     check("キーボードだけ（Tab で選び Enter）で①②③と2段目を答えられる", reach.every(Boolean) && await q.locator(".verdict").count() === 1, reach.join(","));
     await q.context().close();
   }
-} catch (e) { check("ブラウザでの検査が最後まで動く", false, e.stack.split("\n").slice(0, 3).join(" ")); }
+} catch (e) { check("ブラウザでの検査が最後まで動く", false, e.stack.split("\n").slice(0, 3).join(" ") + " 画面のエラー：" + errors.slice(0, 3).join(" / ")); }
 
 // 深さの部品（shared-workflows template/qa/depth-check.mjs）
 { const e = await checkDepth(readFileSync(path.join(root, "depth.js"), "utf8")); check("depth.js（自信をかける・復習）の動き", e.length === 0, e.join(" / ")); }
@@ -576,7 +617,7 @@ try {
   } catch (e) { check("保存の失敗・ここで降りるの検査が最後まで動く", false, e.message.split("\n")[0]); } finally { await q.close().catch(() => {}); } }
 { const q = await newPage(); try { await closeHow(q);
   await q.evaluate(() => { localStorage.setItem("jgn-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: { constructor: 1, toString: 2, dot1: 1 }, runs: {}, kofi: {}, ach: {}, ebest: 0 })); }); await q.reload(); await q.waitForTimeout(150);
-  check("記録に constructor などの鍵が入っても、見くらべ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes("1/9") && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
+  check("記録に constructor などの鍵が入っても、見くらべ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes(`1/${G.KINDS.length}`) && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
   await q.evaluate(() => { localStorage.setItem("jgn-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: {}, runs: {}, kofi: {}, ach: {}, ebest: { toString: null }, tot: { n: { toString: null } }, cb: { h: [{ toString: null }] } })); }); await q.reload(); await q.waitForTimeout(150);
   check("記録の数の所に数でも文字でもない物（{toString:null}）が入っても、ホームが出る（toppu-yomi #1 の CodeRabbit）", await q.locator("#go-dex").count() === 1);
   await q.evaluate((d) => { localStorage.setItem("jgn-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: {}, runs: { p: { mode: "p", date: d, list: ["dot1|w2x"], res: [], cur: { i: 0, tag: "dot1|w2x", a1: "L", a2: { toString: null }, w2: [{ toString: null }, "kaze"] }, id: "w2x" } }, kofi: {}, ach: {}, ebest: 0 })); }, TODAY); await q.reload(); await q.waitForTimeout(150);

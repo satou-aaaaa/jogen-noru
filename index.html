@@ -64,6 +64,7 @@ button.sub:disabled,button.main:disabled{opacity:.45;cursor:default}
 .fig .dt circle{fill:var(--ink)}
 .fig .c{fill:var(--ai)}.fig .t{fill:var(--shu)}
 .fig .ln{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+.fig .ec{fill:var(--ink)}.fig .er{fill:var(--gold)}.fig .rl{stroke:var(--ink2);stroke-width:1.4;stroke-linecap:round}
 .fig .gd{stroke:var(--gold);stroke-width:.8;stroke-dasharray:3 2}
 .fig .tk{stroke:var(--gold);stroke-width:1}
 .figlab{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-weight:900;font-size:.85rem;color:var(--ink2)}
@@ -1663,7 +1664,7 @@ const runKey = (mode, date) => (mode === "a" ? "a:" + date : mode);
 const bookOf = (s, m) => (m === "d" ? s.days : m === "h" ? s.hdays : m === "a" ? s.adays : null);
 // 終わった回を日ごとの記録に入れる（結果を見る前に閉じても、別のタブが次の日を保存しても、終えた日を失わない）
 function bank(s, r) { const b = doneOf(r) ? bookOf(s, r.mode) : null; if (!b || b[r.date] || (r.mode === "a" && s.days[r.date])) return false; b[r.date] = recOf(r); return true; }
-const OPT = new Set(["L", "R", "C", "T"]);
+const OPT = new Set(["L", "R", "C", "T", "U", "D"]);
 // 保存に失敗したあとはメモリと保存の両方を読む。合わせる前に両方を fresh() で補う。数は高いほう、途中経過は同じ回なら進んだほう
 // 2つの写しの合わせ方は共通部品 GameStore（store:begin〜end。ここでは直さない）。終えた回（gone）は戻さない
 function load() {
@@ -1912,6 +1913,14 @@ function figHtml() {
     const sh = (p) => (p[3] === "C" ? `<circle class="c" cx="${p[0]}" cy="${p[1]}" r="${p[2]}"/>` : `<polygon class="t" points="${p[0]},${(p[1] - p[2] * 1.25).toFixed(2)} ${(p[0] + p[2] * 1.15).toFixed(2)},${(p[1] + p[2] * 0.8).toFixed(2)} ${(p[0] - p[2] * 1.15).toFixed(2)},${(p[1] + p[2] * 0.8).toFixed(2)}"/>`);
     return `<svg class="fig" viewBox="0 0 180 100" role="img" aria-label="丸と三角がまざった箱。どちらが多いか見くらべる図">${box(0, 180, P.box.M.map(sh).join(""))}</svg>`;
   }
+  if (P.type === "ebb") {
+    const cc = (p) => `<circle class="${p[3] === "c" ? "ec" : "er"}" cx="${p[0]}" cy="${p[1]}" r="${p[2]}"/>`;
+    return `<svg class="fig" viewBox="0 0 210 100" role="img" aria-label="左と右に、まん中の丸とそのまわりの丸。まん中の丸のどちらが大きいか見くらべる図"><g>${box(0, 100, P.box.L.map(cc).join(""))}${box(110, 100, P.box.R.map(cc).join(""))}</g></svg><div class="figlab" aria-hidden="true"><span>左</span><span>右</span></div>`;
+  }
+  if (P.type === "ponzo") {
+    const h = (b) => `<line class="ln" x1="${b[0]}" y1="${b[1]}" x2="${b[2]}" y2="${b[3]}"/>${cur.g && !cur.done ? `<line class="gd" x1="${b[0]}" y1="${b[1] - 8}" x2="${b[0]}" y2="${b[1] + 8}"/><line class="gd" x1="${b[2]}" y1="${b[1] - 8}" x2="${b[2]}" y2="${b[1] + 8}"/>` : ""}`;
+    return `<svg class="fig" viewBox="0 0 140 100" role="img" aria-label="下から寄る2本の線のあいだに、横線が上と下に1本ずつ。どちらが長いか見くらべる図">${box(0, 140, `<line class="rl" x1="10" y1="96" x2="58" y2="4"/><line class="rl" x1="130" y1="96" x2="82" y2="4"/>${h(P.bars.U)}${h(P.bars.D)}`)}</svg>`;
+  }
   const ln = (s, fin) => {
     const [x1, y1, x2, y2] = s, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, out = [];
     out.push(`<line class="ln" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
@@ -1988,7 +1997,7 @@ function paint() {
     document.querySelectorAll("#final .ch").forEach((b) => { const o = b.dataset.o; b.disabled = true; b.classList.toggle("pick", o === cur.a2); b.classList.toggle("ok", o === cur.P.ans); b.setAttribute("aria-label", lab(o) + (o === cur.P.ans ? "（正解）" : "") + (o === cur.a2 ? "（あなたの最後の答え）" : "")); });
   }
   const h = $("hint"); if (h && st < 3) h.disabled = cur.done || !!cur.g;
-  $("hintbox").innerHTML = cur.g && st < 3 && !cur.done ? `<div class="hint" role="status">💡 補助線を出しました。${cur.P.type === "len" ? "目もりは5ずつです。" : "区切りごとに数えると、数えやすくなります。"}</div>` : "";
+  $("hintbox").innerHTML = cur.g && st < 3 && !cur.done ? `<div class="hint" role="status">💡 補助線を出しました。${cur.P.type === "len" || cur.P.type === "vh" ? "目もりは5ずつです。" : cur.P.type === "ponzo" || cur.P.type === "ebb" ? "区切りの線を、くらべる目安にします。" : "区切りごとに数えると、数えやすくなります。"}</div>` : "";
 }
 function hint() {
   if (cur.done) return;
@@ -2055,7 +2064,7 @@ function solved() {
   if ($("hint")) $("hint").disabled = true;
   $("fig").innerHTML = figHtml();
   $("hintbox").innerHTML = ""; $("msg").className = "msg"; $("msg").textContent = "";
-  const cnt = P.type === "len" ? `長さ：左 ${(Math.hypot(P.lines.L[2] - P.lines.L[0], P.lines.L[3] - P.lines.L[1])).toFixed(1)}・右 ${(Math.hypot(P.lines.R[2] - P.lines.R[0], P.lines.R[3] - P.lines.R[1])).toFixed(1)}` : P.type === "mix" ? `丸 ${P.box.M.filter((p) => p[3] === "C").length}個・三角 ${P.box.M.filter((p) => p[3] === "T").length}個` : `左 ${P.box.L.length}個・右 ${P.box.R.length}個`;
+  const cnt = P.type === "ponzo" ? `長さ：上 ${(P.bars.U[2] - P.bars.U[0]).toFixed(1)}・下 ${(P.bars.D[2] - P.bars.D[0]).toFixed(1)}` : P.type === "ebb" ? `まん中の丸の大きさ（半径）：左 ${P.box.L[0][2].toFixed(1)}・右 ${P.box.R[0][2].toFixed(1)}` : P.type === "len" || P.type === "vh" ? `長さ：左 ${(Math.hypot(P.lines.L[2] - P.lines.L[0], P.lines.L[3] - P.lines.L[1])).toFixed(1)}・右 ${(Math.hypot(P.lines.R[2] - P.lines.R[0], P.lines.R[3] - P.lines.R[1])).toFixed(1)}` : P.type === "mix" ? `丸 ${P.box.M.filter((p) => p[3] === "C").length}個・三角 ${P.box.M.filter((p) => p[3] === "T").length}個` : `左 ${P.box.L.length}個・右 ${P.box.R.length}個`;
   $("after").innerHTML = `<div class="verdict" role="status">
     <div class="hd">${finOk() ? "✓ 正解" : "✕ 外れ"}：${esc(lab(P.ans))} ${starStr(st)}</div>
     <p class="note" id="cnt">${esc(cnt)}</p>
