@@ -119,7 +119,7 @@ function placedOk(pts, w) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10);
     for (const [name, list, lvs] of [["今日", G.dailyTags(d), "0,1,1,2,2"], ["上級", G.hardTags(d), "1,1,2,2,2"]]) {
       const Ps = list.map((t) => G.make(t)), types = new Set(Ps.map((P) => P.type));
-      if (Ps.length !== 5 || Ps.some((P) => !P) || Ps.map((P) => P.lv).join() !== lvs || (types.size !== 3 && !(name === "上級" && d >= "2026-12-24"))) { bad.push(d + " " + name); continue; }
+      if (Ps.length !== 5 || Ps.some((P) => !P) || Ps.map((P) => P.lv).join() !== lvs || (d >= "2026-12-24" ? (name === "今日" && types.size !== 5) : types.size !== 3)) { bad.push(d + " " + name); continue; }
       if (Ps.filter((P) => P.aiOk).length !== 4 || list.filter((t) => t.endsWith("|o")).length !== 4) bad.push(d + " " + name + " 当たりが4問でない");
       const w = Ps.find((P) => !P.aiOk); wrongAll++; if (w.conf < 70) wrongLow++;
       if (name === "今日") { const body = Ps.map((P) => JSON.stringify([P.kind, P.box, P.lines, P.fins, P.ai, P.conf])).join(); if (body === prev) sameAsPrev++; prev = body; } // タグには日付が入るので、出た図・助言そのものでくらべる（CodeRabbit #1）
@@ -129,7 +129,7 @@ function placedOk(pts, w) {
   }
   check("今日の5問（やさしい1・ふつう2・むずかしい2）と上級（ふつう2・むずかしい3）を3年分作れる・3つの見くらべが必ず入る・助言ロボは5問中4問だけ当たる", bad.length === 0, bad.slice(0, 5).join(","));
   check("外れる1問は、自信の低い問題（70%未満）が半分より多い（自信が低いときに外れやすい）", wrongLow / wrongAll > 0.5, `${wrongLow}/${wrongAll}`);
-  check("2か月のうちに15種類（新しい見くらべのやさしいは練習だけ）が全部出る・前の日と同じ組の日が無い", cover.size === 15 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  check("2か月のうちに18種類が全部出る・前の日と同じ組の日が無い", cover.size === 18 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   {
     // 上級が前の日の上級と同じ種類にならない（2026-12-24 以降。2026-12-22 に 73%）・過去の日は変えない
     const hh = (str) => { let x = 2166136261; for (const c of str) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };

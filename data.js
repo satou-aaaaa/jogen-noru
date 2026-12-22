@@ -173,7 +173,8 @@
     for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) { bad = i; break; } }
     return base.map((t, i) => `${t}|${i === bad ? "x" : "o"}`);
   }
-  const dailyTags = (date) => setOf(date, "day", [0, 1, 1, 2, 2]);
+  // 2026-12-24 から今日の5問も、見くらべ6つから5つ（種類は重ねない）。28日の今日の問題に出る種類が増える（錯視3つを足して 50%）
+  const dailyTags = (date) => (date >= FRESH_FROM ? setOf(date, "day", null, pickN(rng(seedOf("dtypes:" + date)), Object.keys(TYPES), 5).map((t, i) => `${t}${[0, 1, 1, 2, 2][i]}`)) : setOf(date, "day", [0, 1, 1, 2, 2]));
     // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
   // part:hardPick:end
