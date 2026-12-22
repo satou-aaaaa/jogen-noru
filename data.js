@@ -176,8 +176,8 @@
   // 2026-12-24 から今日の5問も、見くらべ6つから5つ（種類は重ねない）。28日の今日の問題に出る種類が増える（錯視3つを足して 50%）
   const dailyTags = (date) => (date >= FRESH_FROM ? setOf(date, "day", null, pickN(rng(seedOf("dtypes:" + date)), Object.keys(TYPES), 5).map((t, i) => `${t}${[0, 1, 1, 2, 2][i]}`)) : setOf(date, "day", [0, 1, 1, 2, 2]));
     // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
-  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
-  // part:hardPick:end
+    function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+    // part:hardPick:end
   // 上級が前の日の上級と同じ種類 73%（見くらべ3つを毎日全部出していた）。2026-12-24 から、見くらべ6つ（錯視3つを足した）×難しさを回して選び、前の日と重ならない
   // （ふつう2＝6つから2つ・むずかしい3＝6つから3つ。今日の5問は変えない）
   const hardTags = (date) => (date >= FRESH_FROM ? setOf(date, "hard", null, hardPick(date, kindsOf(1, date), [], 2).concat(hardPick(date, kindsOf(2, date), [], 3))) : setOf(date, "hard", [1, 1, 2, 2, 2]));
